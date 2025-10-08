@@ -1,0 +1,6 @@
+com/example/debtinsights/model/AIResponse.class
+com/example/debtinsights/DebtInsightsApplication.class
+com/example/debtinsights/model/Debt.class
+com/example/debtinsights/service/DebtService.class
+com/example/debtinsights/model/DebtRequest.class
+com/example/debtinsights/controller/DebtController.class
