@@ -16,7 +16,7 @@ public class DebtService {
     @Value("${gemini.api.key:}")
     private String geminiApiKey;
 
-    // ✅ Correct Gemini 2.5 endpoint
+
     private final WebClient webClient = WebClient.create(
             "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent"
     );
