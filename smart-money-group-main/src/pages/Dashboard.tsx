@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { DashboardNav } from "@/components/dashboard/DashboardNav";
 import { StatsCards } from "@/components/dashboard/StatsCards";
 import { SavingsGoals } from "@/components/dashboard/SavingsGoals";
@@ -14,29 +13,20 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) {
-        navigate("/auth");
-        return;
-      }
-      setUser(session.user);
-      setLoading(false);
-    };
+    // ✅ Check for user data in localStorage
+    const storedUser = localStorage.getItem("user");
+    if (!storedUser) {
+      navigate("/auth"); // redirect if not logged in
+      return;
+    }
 
-    checkUser();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!session?.user) {
-        navigate("/auth");
-      } else {
-        setUser(session.user);
-      }
-    });
-
-    return () => subscription.unsubscribe();
+    // ✅ Parse and set user
+    const parsedUser = JSON.parse(storedUser);
+    setUser(parsedUser);
+    setLoading(false);
   }, [navigate]);
 
+  // ✅ Loading state (spinner)
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-mesh">
@@ -45,22 +35,25 @@ const Dashboard = () => {
     );
   }
 
+  // ✅ Render dashboard after login
   return (
     <div className="min-h-screen bg-gradient-mesh">
       <DashboardNav user={user} />
       <main className="container mx-auto px-4 py-8">
         <div className="mb-8">
           <h1 className="text-4xl font-bold mb-2">Financial Dashboard</h1>
-          <p className="text-muted-foreground">Track your progress and manage your finances</p>
+          <p className="text-muted-foreground">
+            Track your progress and manage your finances
+          </p>
         </div>
-        
+
         <StatsCards />
-        
+
         <div className="grid lg:grid-cols-2 gap-8 mt-8">
           <SavingsGoals />
           <DebtManagement />
         </div>
-        
+
         <div className="mt-8">
           <GroupManagement />
         </div>
@@ -70,3 +63,4 @@ const Dashboard = () => {
 };
 
 export default Dashboard;
+

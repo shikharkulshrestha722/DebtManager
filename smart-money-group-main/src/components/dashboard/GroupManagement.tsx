@@ -1,33 +1,39 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Users } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Plus, Users, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import axios from "axios";
 
 export const GroupManagement = () => {
   const [groups, setGroups] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     description: "",
   });
 
+  const API_BASE = "http://localhost:8080/api/groups";
+
+  // ✅ Fetch groups from backend
   const fetchGroups = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const { data, error } = await supabase
-      .from("group_members")
-      .select("*, groups(*)")
-      .eq("user_id", user.id);
-
-    if (!error && data) {
-      setGroups(data.map((item: any) => item.groups));
+    try {
+      const response = await axios.get(API_BASE);
+      setGroups(response.data);
+    } catch (error) {
+      console.error("Error fetching groups:", error);
+      toast.error("Failed to load groups");
     }
   };
 
@@ -35,39 +41,36 @@ export const GroupManagement = () => {
     fetchGroups();
   }, []);
 
+  // ✅ Handle Create Group
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    setLoading(true);
 
-    const { data: groupData, error: groupError } = await supabase
-      .from("groups")
-      .insert({
+    try {
+      const user = JSON.parse(localStorage.getItem("user") || "{}");
+      if (!user.email) {
+        toast.error("Please log in again");
+        return;
+      }
+
+      const groupData = {
         name: formData.name,
         description: formData.description,
-        created_by: user.id,
-      })
-      .select()
-      .single();
+        createdBy: user.email,
+      };
 
-    if (groupError) {
+      const response = await axios.post(`${API_BASE}/create`, groupData);
+      if (response.status === 200) {
+        toast.success("Group created successfully!");
+        setFormData({ name: "", description: "" });
+        setOpen(false);
+        fetchGroups();
+      }
+    } catch (error) {
+      console.error("Error creating group:", error);
       toast.error("Failed to create group");
-      return;
-    }
-
-    const { error: memberError } = await supabase.from("group_members").insert({
-      group_id: groupData.id,
-      user_id: user.id,
-      role: "admin",
-    });
-
-    if (memberError) {
-      toast.error("Failed to add you to the group");
-    } else {
-      toast.success("Group created successfully!");
-      setOpen(false);
-      setFormData({ name: "", description: "" });
-      fetchGroups();
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -78,6 +81,7 @@ export const GroupManagement = () => {
           <Users className="h-5 w-5" />
           Groups
         </CardTitle>
+
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button size="sm">
@@ -85,45 +89,64 @@ export const GroupManagement = () => {
               Create Group
             </Button>
           </DialogTrigger>
+
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Create Group</DialogTitle>
             </DialogHeader>
+
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <Label htmlFor="group-name">Group Name</Label>
                 <Input
                   id="group-name"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
                   placeholder="Family Budget"
                   required
                 />
               </div>
+
               <div>
                 <Label htmlFor="description">Description</Label>
                 <Textarea
                   id="description"
                   value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, description: e.target.value })
+                  }
                   placeholder="Track shared expenses and goals"
                   rows={3}
                 />
               </div>
-              <Button type="submit" className="w-full">Create Group</Button>
+
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Create Group
+              </Button>
             </form>
           </DialogContent>
         </Dialog>
       </CardHeader>
+
       <CardContent>
         {groups.length === 0 ? (
-          <p className="text-center text-muted-foreground py-8">No groups yet. Create one to collaborate!</p>
+          <p className="text-center text-muted-foreground py-8">
+            No groups yet. Create one to collaborate!
+          </p>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {groups.map((group) => (
-              <div key={group.id} className="border border-border rounded-lg p-4 hover:shadow-md transition-shadow">
+              <div
+                key={group.id}
+                className="border border-border rounded-lg p-4 hover:shadow-md transition-shadow"
+              >
                 <h3 className="font-semibold mb-1">{group.name}</h3>
-                <p className="text-sm text-muted-foreground">{group.description || "No description"}</p>
+                <p className="text-sm text-muted-foreground">
+                  {group.description || "No description"}
+                </p>
               </div>
             ))}
           </div>
@@ -132,3 +155,4 @@ export const GroupManagement = () => {
     </Card>
   );
 };
+

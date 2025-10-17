@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import axios from "axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { TrendingUp, Target, CreditCard, Users } from "lucide-react";
+import { TrendingUp, Target, CreditCard, Users, Loader2 } from "lucide-react";
 
 export const StatsCards = () => {
   const [stats, setStats] = useState({
@@ -10,27 +10,49 @@ export const StatsCards = () => {
     totalDebt: 0,
     groups: 0,
   });
+  const [loading, setLoading] = useState(true);
+
+  const API_SAVINGS = "http://localhost:8080/api/savings";
+  const API_DEBTS = "http://localhost:8080/api/debts";
+  const API_GROUPS = "http://localhost:8080/api/groups";
 
   useEffect(() => {
     const fetchStats = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      try {
+        const user = JSON.parse(localStorage.getItem("user") || "{}");
+        if (!user.email) return;
 
-      const [savingsData, debtsData, groupsData] = await Promise.all([
-        supabase.from("savings_goals").select("current_amount").eq("user_id", user.id),
-        supabase.from("debts").select("remaining_amount").eq("user_id", user.id),
-        supabase.from("group_members").select("id").eq("user_id", user.id),
-      ]);
+        const [savingsRes, debtsRes, groupsRes] = await Promise.all([
+          axios.get(API_SAVINGS),
+          axios.get(API_DEBTS),
+          axios.get(API_GROUPS),
+        ]);
 
-      const totalSavings = savingsData.data?.reduce((sum, goal) => sum + Number(goal.current_amount), 0) || 0;
-      const totalDebt = debtsData.data?.reduce((sum, debt) => sum + Number(debt.remaining_amount), 0) || 0;
+        // ✅ Compute totals
+        const savings = savingsRes.data || [];
+        const debts = debtsRes.data || [];
+        const groups = groupsRes.data || [];
 
-      setStats({
-        totalSavings,
-        savingsGoals: savingsData.data?.length || 0,
-        totalDebt,
-        groups: groupsData.data?.length || 0,
-      });
+        const totalSavings = savings.reduce(
+          (sum: number, g: any) => sum + Number(g.currentAmount || 0),
+          0
+        );
+        const totalDebt = debts.reduce(
+          (sum: number, d: any) => sum + Number(d.remainingAmount || 0),
+          0
+        );
+
+        setStats({
+          totalSavings,
+          savingsGoals: savings.length,
+          totalDebt,
+          groups: groups.length,
+        });
+      } catch (error) {
+        console.error("Error fetching stats:", error);
+      } finally {
+        setLoading(false);
+      }
     };
 
     fetchStats();
@@ -63,6 +85,14 @@ export const StatsCards = () => {
     },
   ];
 
+  if (loading) {
+    return (
+      <div className="flex justify-center py-8">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
       {cards.map((card, index) => (
@@ -71,7 +101,9 @@ export const StatsCards = () => {
             <CardTitle className="text-sm font-medium text-muted-foreground">
               {card.title}
             </CardTitle>
-            <div className={`h-10 w-10 rounded-lg ${card.gradient} flex items-center justify-center`}>
+            <div
+              className={`h-10 w-10 rounded-lg ${card.gradient} flex items-center justify-center`}
+            >
               <card.icon className="h-5 w-5 text-white" />
             </div>
           </CardHeader>
